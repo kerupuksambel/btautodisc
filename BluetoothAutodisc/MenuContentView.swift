@@ -38,11 +38,12 @@ struct MenuContentView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Disconnect on lid close")
+                Text("Unpair on lid close")
                     .font(.headline)
-                Text("Toggle a device on to auto-disconnect it.")
+                Text("Selected devices are removed from the paired list when you close the lid. Re-pair from System Settings to use them again.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Button {

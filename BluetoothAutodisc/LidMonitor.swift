@@ -15,6 +15,8 @@ final class LidMonitor: @unchecked Sendable {
     private var rootDomain: io_service_t = 0
     private var continuations: [UUID: AsyncStream<Bool>.Continuation] = [:]
     private var onLidClose: (() -> Void)?
+    private var onLidOpen: (() -> Void)?
+    private var previousClosed: Bool?
     private let callbackQueue = DispatchQueue(label: "io.bluetoothautodisc.lidmonitor")
 
     nonisolated init?() {
@@ -93,18 +95,28 @@ final class LidMonitor: @unchecked Sendable {
         lock.unlock()
     }
 
+    nonisolated func setOnLidOpen(_ handler: (() -> Void)?) {
+        lock.lock()
+        onLidOpen = handler
+        lock.unlock()
+    }
+
     nonisolated private func handleInterestNotification() {
         let closed = isLidClosed
-        NSLog("[BluetoothAutodisc] lid event — closed: %@", closed ? "true" : "false")
-        if closed {
-            lock.lock()
-            let handler = onLidClose
-            lock.unlock()
-            handler?()
-        }
         lock.lock()
+        let prev = previousClosed
+        previousClosed = closed
+        let closeHandler = onLidClose
+        let openHandler = onLidOpen
         let snapshot = Array(continuations.values)
         lock.unlock()
+
+        // Only fire transition callbacks on actual state changes —
+        // IOPMrootDomain kIOGeneralInterest fires for many reasons.
+        if prev != closed {
+            NSLog("[BluetoothAutodisc] lid event — closed: %@", closed ? "true" : "false")
+            if closed { closeHandler?() } else { openHandler?() }
+        }
         for c in snapshot { c.yield(closed) }
     }
 }

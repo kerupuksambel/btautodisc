@@ -7,6 +7,20 @@ struct PairedDevice: Identifiable, Hashable {
     var id: String { addressString }
 }
 
+private extension IOBluetoothDevice {
+    /// Unpair this device. Wraps `-[IOBluetoothDevice remove]`, which has
+    /// existed since 10.5 but isn't always surfaced in Swift's public
+    /// signature — using `perform` with an explicit selector keeps this
+    /// working across SDK versions.
+    @discardableResult
+    func requestUnpair() -> Bool {
+        let sel = Selector(("remove"))
+        guard responds(to: sel) else { return false }
+        _ = perform(sel)
+        return true
+    }
+}
+
 final class BluetoothDeviceRegistry {
     func paired() -> [PairedDevice] {
         let raw = IOBluetoothDevice.pairedDevices()
@@ -26,10 +40,13 @@ final class BluetoothDeviceRegistry {
     }
 
     @discardableResult
-    func disconnect(addressString: String) -> Bool {
+    func unpair(addressString: String) -> Bool {
         guard let device = IOBluetoothDevice(addressString: addressString) else {
             return false
         }
-        return device.closeConnection() == kIOReturnSuccess
+        // Kill any active audio/HID stream immediately so the user isn't
+        // waiting on the unpair to take effect before the sound stops.
+        _ = device.closeConnection()
+        return device.requestUnpair()
     }
 }

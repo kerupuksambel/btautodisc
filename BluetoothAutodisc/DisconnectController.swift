@@ -1,5 +1,4 @@
 import Foundation
-import IOBluetooth
 
 @MainActor
 final class DisconnectController {
@@ -22,7 +21,7 @@ final class DisconnectController {
     func start() {
         syncTargets()
         lidMonitor.setOnLidClose { [weak self] in
-            self?.disconnectNow()
+            self?.handleLidClose()
         }
     }
 
@@ -34,18 +33,15 @@ final class DisconnectController {
         NSLog("[BluetoothAutodisc] synced targets: %@", current.joined(separator: ", "))
     }
 
-    private func disconnectNow() {
+    private func handleLidClose() {
         lock.lock()
         let addresses = cachedTargets
         lock.unlock()
-        NSLog("[BluetoothAutodisc] lid closed — disconnecting %d device(s)", addresses.count)
+
+        NSLog("[BluetoothAutodisc] lid closed — unpairing %d device(s)", addresses.count)
         for address in addresses {
-            guard let device = IOBluetoothDevice(addressString: address) else {
-                NSLog("[BluetoothAutodisc]   %@ — device not found", address)
-                continue
-            }
-            let result = device.closeConnection()
-            NSLog("[BluetoothAutodisc]   %@ — closeConnection: %d", address, result)
+            let ok = registry.unpair(addressString: address)
+            NSLog("[BluetoothAutodisc]   %@ — unpair: %@", address, ok ? "ok" : "failed")
         }
     }
 
